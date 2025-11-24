@@ -1,0 +1,292 @@
+-- Draw.Theme Full Mobile/PC GUI with Ibis Paint X Color Wheel & Save
+
+local player = game.Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+local UIS = game:GetService("UserInputService")
+local RS = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+-- ===== SCREEN GUI =====
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "Draw.Theme"
+screenGui.IgnoreGuiInset = true
+screenGui.ResetOnSpawn = false
+screenGui.Parent = playerGui
+
+-- ===== MAIN FRAME =====
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0, 700, 0, 450)
+mainFrame.Position = UDim2.new(0.5, -350, 0.5, -225)
+mainFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+mainFrame.BorderSizePixel = 0
+mainFrame.Active = true
+mainFrame.Parent = screenGui
+local mainCorner = Instance.new("UICorner")
+mainCorner.CornerRadius = UDim.new(0, 25)
+mainCorner.Parent = mainFrame
+
+-- Smooth Draggable
+do
+    local dragging, dragStart, startPos, dragInput
+    local dragSpeed = 0.12
+    mainFrame.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = true
+            dragStart = input.Position
+            startPos = mainFrame.Position
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then
+                    dragging = false
+                end
+            end)
+        end
+    end)
+    mainFrame.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement then
+            dragInput = input
+        end
+    end)
+    UIS.InputChanged:Connect(function(input)
+        if dragging and input == dragInput then
+            local delta = input.Position - dragStart
+            TweenService:Create(
+                mainFrame,
+                TweenInfo.new(dragSpeed),
+                {Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)}
+            ):Play()
+        end
+    end)
+end
+
+-- ===== HEADER: THEME + TIMER =====
+local timerLabel = Instance.new("TextLabel")
+timerLabel.Size = UDim2.new(0, 120, 0, 40)
+timerLabel.Position = UDim2.new(0, 10, 0, 5)
+timerLabel.BackgroundTransparency = 1
+timerLabel.TextColor3 = Color3.new(1,1,1)
+timerLabel.TextScaled = true
+timerLabel.Font = Enum.Font.GothamBold
+timerLabel.Text = "4:00"
+timerLabel.Parent = mainFrame
+
+local themeLabel = Instance.new("TextLabel")
+themeLabel.Size = UDim2.new(0.7, 0, 0, 40)
+themeLabel.Position = UDim2.new(0.25, 0, 0, 5)
+themeLabel.BackgroundTransparency = 1
+themeLabel.TextColor3 = Color3.new(1,1,1)
+themeLabel.TextScaled = true
+themeLabel.Font = Enum.Font.GothamBold
+themeLabel.Text = "Theme: "
+themeLabel.Parent = mainFrame
+
+local themes = {"happy","human","horse","rainbow","house","school","city","stairs","blood","water","slippers","car","door","ice cream","cake"}
+local currentTheme = themes[math.random(1,#themes)]
+themeLabel.Text = "Theme: " .. currentTheme
+
+-- ===== WHITE DRAW AREA =====
+local drawArea = Instance.new("Frame")
+drawArea.Size = UDim2.new(0.7, 0, 0.7, 0)
+drawArea.Position = UDim2.new(0.28, 0, 0.15, 0)
+drawArea.BackgroundColor3 = Color3.new(1,1,1)
+drawArea.BorderSizePixel = 0
+drawArea.ClipsDescendants = true
+drawArea.Parent = mainFrame
+local drawCorner = Instance.new("UICorner")
+drawCorner.CornerRadius = UDim.new(0, 20)
+drawCorner.Parent = drawArea
+
+-- ===== Ibis Paint X Circular Color Wheel =====
+local paletteSize = 200
+local paletteFrame = Instance.new("Frame")
+paletteFrame.Size = UDim2.new(0, paletteSize, 0, paletteSize)
+paletteFrame.Position = UDim2.new(0.01, 0, 0.15, 0)
+paletteFrame.BackgroundColor3 = Color3.fromRGB(40,40,40)
+paletteFrame.Parent = mainFrame
+local paletteCorner = Instance.new("UICorner")
+paletteCorner.CornerRadius = UDim.new(0, paletteSize/2)
+paletteCorner.Parent = paletteFrame
+
+local colorWheel = Instance.new("ImageLabel")
+colorWheel.Size = UDim2.new(1,0,1,0)
+colorWheel.Position = UDim2.new(0,0,0,0)
+colorWheel.BackgroundTransparency = 1
+colorWheel.Image = "rbxassetid://1275629866"
+colorWheel.ScaleType = Enum.ScaleType.Fit
+colorWheel.Parent = paletteFrame
+
+local selectedIndicator = Instance.new("Frame")
+selectedIndicator.Size = UDim2.new(0, 20, 0, 20)
+selectedIndicator.AnchorPoint = Vector2.new(0.5,0.5)
+selectedIndicator.BackgroundColor3 = Color3.new(0,0,0)
+selectedIndicator.BorderSizePixel = 2
+selectedIndicator.Parent = paletteFrame
+local indicatorCorner = Instance.new("UICorner")
+indicatorCorner.CornerRadius = UDim.new(0,10)
+indicatorCorner.Parent = selectedIndicator
+
+local chosenColor = Color3.new(0,0,0)
+local function getColorFromWheel(localPos)
+    local radius = paletteSize/2
+    local center = Vector2.new(radius,radius)
+    local dir = localPos - center
+    local distance = dir.Magnitude
+    if distance > radius then return nil end
+    local angle = math.atan2(dir.Y,dir.X)
+    if angle < 0 then angle = angle + math.pi*2 end
+    local hue = angle/(2*math.pi)
+    local sat = distance/radius
+    local val = 1
+    return Color3.fromHSV(hue,sat,val)
+end
+
+paletteFrame.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+        local color = getColorFromWheel(input.Position - paletteFrame.AbsolutePosition)
+        if color then
+            chosenColor = color
+            selectedIndicator.Position = UDim2.new(0, input.Position.X - paletteFrame.AbsolutePosition.X, 0, input.Position.Y - paletteFrame.AbsolutePosition.Y)
+            selectedIndicator.BackgroundColor3 = chosenColor
+        end
+    end
+end)
+paletteFrame.InputChanged:Connect(function(input)
+    if (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseMovement) and UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
+        local color = getColorFromWheel(input.Position - paletteFrame.AbsolutePosition)
+        if color then
+            chosenColor = color
+            selectedIndicator.Position = UDim2.new(0, input.Position.X - paletteFrame.AbsolutePosition.X, 0, input.Position.Y - paletteFrame.AbsolutePosition.Y)
+            selectedIndicator.BackgroundColor3 = chosenColor
+        end
+    end
+end)
+
+-- ===== TOOL PANEL =====
+local toolFrame = Instance.new("Frame")
+toolFrame.Size = UDim2.new(0, 120, 0, 120)
+toolFrame.Position = UDim2.new(0.01,0,0.65,0)
+toolFrame.BackgroundColor3 = Color3.fromRGB(50,50,50)
+toolFrame.Parent = mainFrame
+local toolCorner = Instance.new("UICorner")
+toolCorner.CornerRadius = UDim.new(0,20)
+toolCorner.Parent = toolFrame
+
+local drawnParts = {}
+local function addDot(pos,color,size)
+    local dot = Instance.new("Frame")
+    dot.Size = UDim2.new(0,size,0,size)
+    dot.Position = UDim2.new(0,pos.X,0,pos.Y)
+    dot.BackgroundColor3 = color
+    dot.BorderSizePixel = 0
+    dot.Parent = drawArea
+    table.insert(drawnParts,dot)
+end
+
+local function createButton(text,posY,callback)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1,-10,0,25)
+    btn.Position = UDim2.new(0,5,0,posY)
+    btn.Text = text
+    btn.Parent = toolFrame
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0,12)
+    corner.Parent = btn
+    btn.MouseButton1Click:Connect(callback)
+end
+createButton("Clear",5,function()
+    for _,p in pairs(drawnParts) do p:Destroy() end
+    drawnParts = {}
+end)
+createButton("Undo",35,function()
+    local last = table.remove(drawnParts)
+    if last then last:Destroy() end
+end)
+createButton("Eraser",65,function()
+    chosenColor = Color3.new(1,1,1)
+end)
+local saveBtn
+createButton("Save",95,function()
+    -- placeholder, replaced by final save below
+end)
+saveBtn = toolFrame:FindFirstChild("Save") or toolFrame:FindFirstChildWhichIsA("TextButton")
+
+-- ===== DRAWING =====
+local drawingInput = nil
+drawArea.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+        drawingInput = input
+    end
+end)
+drawArea.InputEnded:Connect(function(input)
+    if input == drawingInput then drawingInput = nil end
+end)
+
+UIS.InputChanged:Connect(function(input)
+    if drawingInput and (input.UserInputType==Enum.UserInputType.Touch or input.UserInputType==Enum.UserInputType.MouseMovement) then
+        local pos = input.Position
+        local areaPos = drawArea.AbsolutePosition
+        local areaSize = drawArea.AbsoluteSize
+        if pos.X>=areaPos.X and pos.X<=areaPos.X+areaSize.X and pos.Y>=areaPos.Y and pos.Y<=areaPos.Y+areaSize.Y then
+            addDot(Vector2.new(pos.X-areaPos.X,pos.Y-areaPos.Y),chosenColor,8)
+        end
+    end
+end)
+
+-- ===== TIMER + RATING =====
+local totalTime = 4*60
+task.spawn(function()
+    while totalTime>0 do
+        task.wait(1)
+        totalTime-=1
+        timerLabel.Text = string.format("%d:%02d", math.floor(totalTime/60), totalTime%60)
+    end
+    timerLabel.Text = "0:00"
+
+    local ratingLabel = Instance.new("TextLabel")
+    ratingLabel.Size = UDim2.new(1,0,0,40)
+    ratingLabel.Position = UDim2.new(0,0,1,-50)
+    ratingLabel.BackgroundTransparency = 1
+    ratingLabel.TextColor3 = Color3.new(1,1,1)
+    ratingLabel.TextScaled = true
+    ratingLabel.Font = Enum.Font.GothamBold
+    ratingLabel.Parent = mainFrame
+
+    local score = math.random(0,10)
+    local desc = (score<=3.9 and "Bad") or (score<=6.3 and "Ok") or (score<=8.9 and "Good") or "Awesome"
+    ratingLabel.Text = ("Rating: %.1f - %s"):format(score, desc)
+end)
+
+-- ===== FINAL SAVE BUTTON CAPTURE (MOBILE & PC) =====
+saveBtn.MouseButton1Click:Connect(function()
+    local clone = drawArea:Clone()
+    clone.Parent = workspace
+    clone.Position = Vector3.new(0,0,0)
+    clone.Size = Vector3.new(10,10,0.1)
+
+    local vp = Instance.new("ViewportFrame")
+    vp.Size = UDim2.new(0, drawArea.AbsoluteSize.X, 0, drawArea.AbsoluteSize.Y)
+    vp.Position = UDim2.new(0,0,0,0)
+    vp.BackgroundTransparency = 1
+    vp.Parent = screenGui
+
+    local cam = Instance.new("Camera")
+    cam.CFrame = CFrame.new(Vector3.new(5,5,10), Vector3.new(0,0,0))
+    cam.Parent = vp
+    vp.CurrentCamera = cam
+
+    clone.Parent = vp
+
+    game:GetService("RunService").RenderStepped:Wait()
+
+    local saved = Instance.new("ImageLabel")
+    saved.Size = UDim2.new(0, drawArea.AbsoluteSize.X, 0, drawArea.AbsoluteSize.Y)
+    saved.Position = UDim2.new(0.5, -drawArea.AbsoluteSize.X/2, 0.5, -drawArea.AbsoluteSize.Y/2)
+    saved.BackgroundTransparency = 1
+    saved.ImageTransparency = 0
+    saved.Image = vp:GetFullImage() -- executor screenshot API
+
+    saved.Parent = screenGui
+
+    vp:Destroy()
+    clone:Destroy()
+    print("✔ Drawing captured! Your executor can now save the image.")
+end)
